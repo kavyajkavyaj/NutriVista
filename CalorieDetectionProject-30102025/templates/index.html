@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calorie Detection App</title>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+
+body {
+    font-family: 'Poppins', sans-serif;
+    background: linear-gradient(135deg, #3b0066, #b30086);
+    color: #fff;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    position: relative;
+}
+
+/* Page title */
+h1 {
+    color: #fff;
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 2.5em;
+}
+
+/* Logout button (top-right corner) */
+#logout-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background-color: #b30086;
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.3s;
+    font-weight: 600;
+}
+
+#logout-btn:hover {
+    background-color: #3b0066;
+}
+
+/* Section titles */
+h2, h3 {
+    color: #fff;
+    font-size: 1.8em;
+}
+
+/* Form container */
+form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(255,255,255,0.1);
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(179,0,134,0.5);
+    margin-bottom: 20px;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.2);
+}
+
+input[type="file"] {
+    margin-bottom: 10px;
+    color: #fff;
+}
+
+/* Buttons */
+button {
+    background-color: #b30086;
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.3s;
+    font-weight: 600;
+}
+
+button:hover {
+    background-color: #3b0066;
+}
+
+/* Result section */
+#results {
+    display: none;
+    margin-top: 20px;
+    background: rgba(255,255,255,0.08);
+    padding: 15px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(179,0,134,0.4);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.2);
+}
+
+#results-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+/* Left result panel */
+#detected-items-container {
+    flex: 1;
+    max-width: 45%;
+    margin-right: 20px;
+}
+
+/* Right result panel */
+#result-image-container {
+    flex: 1;
+    max-width: 45%;
+    text-align: center;
+}
+
+#result-image {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(179,0,134,0.4);
+}
+
+/* Input styling */
+.item-input input {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #b30086;
+    border-radius: 5px;
+    box-sizing: border-box;
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+}
+
+.item-input label {
+    font-weight: bold;
+    color: #fff;
+}
+
+.total-calories-container {
+    margin-top: 20px;
+    color: #fff;
+}
+</style>
+</head>
+<body>
+
+<!-- Logout Button -->
+<button id="logout-btn">Logout</button>
+
+<h1>Food Calorie Estimation App</h1>
+
+<form id="upload-form" enctype="multipart/form-data">
+    <input type="file" name="file" accept=".png,.jpg,.jpeg">
+    <button type="submit">Upload and Detect</button>
+</form>
+
+<div id="results">
+    <h2>Results</h2>
+    <div id="results-container">
+        <div id="detected-items-container">
+            <h3>Detected Items</h3>
+            <div id="detected-items"></div>
+            <div class="total-calories-container">
+                <h3>Total Calories: <span id="total-calories"></span></h3>
+                <button id="recalculate">Recalculate Calories</button>
+            </div>
+        </div>
+        <div id="result-image-container">
+            <img id="result-image" src="" alt="Result Image">
+        </div>
+    </div>
+</div>
+
+<script>
+// Redirect to homepage on logout
+document.getElementById("logout-btn").addEventListener("click", function() {
+    window.location.href = "/";
+});
+
+$(document).ready(function() {
+    $('#upload-form').on('submit', function(e) {
+        e.preventDefault();
+        var formData = new FormData(this);
+        $.ajax({
+            url: '/detect',
+            type: 'POST',
+            data: formData,
+            contentType: false,
+            processData: false,
+            success: function(data) {
+                $('#result-image').attr('src', '/results/' + data.result_image);
+                $('#detected-items').empty();
+                data.detected_items.forEach(function(item) {
+                    $('#detected-items').append(
+                        '<div class="item-input">' +
+                        '<label>' + item.name + ' (' + item.calories + ' kcal/100g): </label>' +
+                        '<input type="number" name="' + item.name + '" value="100" min="0"> g' +
+                        '</div>'
+                    );
+                });
+                $('#total-calories').text(data.total_calories);
+                $('#results').show();
+            }
+        });
+    });
+
+    $('#recalculate').on('click', function() {
+        var items = [];
+        $('.item-input').each(function() {
+            items.push({
+                name: $(this).find('label').text().split(' (')[0],
+                grams: parseFloat($(this).find('input').val())
+            });
+        });
+        $.ajax({
+            url: '/recalculate',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(items),
+            success: function(data) {
+                $('#total-calories').text(data.total_calories);
+            }
+        });
+    });
+});
+</script>
+
+</body>
+</html>
